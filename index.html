@@ -75,7 +75,7 @@
 
   <div id="searchBox">
     <h2>YouTube Monk. Saves time by showing top 10 targetted results. Minimal, distraction-free YouTube player</h2>
-    <input id="search" placeholder="Type or speak..." />
+    <input id="searchInput" placeholder="Type or speak..." />
     <button onclick="search()">Search</button>
     <button id="mic">🎤</button>
   </div>
@@ -91,12 +91,17 @@
 
 <script>
 const API_KEY = "AIzaSyCMCmlnc2rjiAZmH6E1DFhflMan5ufwm_U";
-let player;
+
+const searchInput = document.getElementById("searchInput");
+const results = document.getElementById("results");
+const closeBtn = document.getElementById("closeBtn");
+
+let player = null;
 let lastResults = [];
 
 // ENTER KEY SEARCH
-search.addEventListener("keydown", e => {
-  if (e.key === "Enter") search();
+searchInput.addEventListener("keydown", e => {
+  if (e.key === "Enter") searchVideos();
 });
 
 // BACKSPACE → RETURN TO RESULTS
@@ -106,20 +111,24 @@ document.addEventListener("keydown", e => {
   }
 });
 
-function search() {
+function searchVideos() {
   const q = searchInput.value.trim();
   if (!q) return;
 
   fetch(`https://www.googleapis.com/youtube/v3/search?part=snippet&type=video&maxResults=10&q=${encodeURIComponent(q)}&key=${API_KEY}`)
     .then(res => res.json())
-    .then(async data => {
+    .then(data => {
+      if (!data.items) return;
       lastResults = data.items;
       renderResults(data.items);
-    });
+    })
+    .catch(err => console.error("API error:", err));
 }
 
 function renderResults(items) {
   results.innerHTML = "";
+  closeBtn.style.display = "none";
+
   items.forEach(v => {
     const li = document.createElement("li");
     li.className = "video-card";
@@ -131,12 +140,12 @@ function renderResults(items) {
         ${new Date(v.snippet.publishedAt).toDateString()}
       </div>
     `;
-    li.onclick = () => play(v.id.videoId);
+    li.onclick = () => playVideo(v.id.videoId);
     results.appendChild(li);
   });
 }
 
-function play(videoId) {
+function playVideo(videoId) {
   results.innerHTML = "";
   closeBtn.style.display = "block";
 
@@ -150,7 +159,7 @@ function play(videoId) {
     events: {
       onStateChange: e => {
         if (e.data === YT.PlayerState.ENDED) {
-          closePlayer(); // EXIT IMMEDIATELY
+          closePlayer();
         }
       }
     }
@@ -162,7 +171,6 @@ function closePlayer() {
     player.destroy();
     player = null;
   }
-  closeBtn.style.display = "none";
   renderResults(lastResults);
 }
 
@@ -170,11 +178,12 @@ function closePlayer() {
 const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
 if (SR) {
   const r = new SR();
+  r.lang = "en-US";
   r.onresult = e => {
-    search.value = e.results[0][0].transcript;
-    search();
+    searchInput.value = e.results[0][0].transcript;
+    searchVideos();
   };
-  mic.onclick = () => r.start();
+  document.getElementById("mic").onclick = () => r.start();
 }
 </script>
 
