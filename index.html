@@ -2,64 +2,155 @@
 <html>
 <head>
   <title>Intentional YouTube</title>
+  <style>
+    body {
+      background: black;
+      color: white;
+      text-align: center;
+      font-family: Arial;
+      margin: 0;
+      padding: 20px;
+    }
+
+    #searchBox {
+      margin-bottom: 20px;
+    }
+
+    input {
+      padding: 10px;
+      width: 250px;
+      font-size: 16px;
+    }
+
+    button {
+      padding: 10px;
+      font-size: 16px;
+      cursor: pointer;
+    }
+
+    #results {
+      display: grid;
+      grid-template-columns: repeat(auto-fill, minmax(200px, 1fr));
+      gap: 15px;
+      list-style: none;
+      padding: 0;
+    }
+
+    .video-card {
+      cursor: pointer;
+    }
+
+    .video-card img {
+      width: 100%;
+      border-radius: 6px;
+    }
+
+    .video-card p {
+      font-size: 14px;
+      margin: 8px 0 0;
+    }
+
+    #backBtn {
+      margin-top: 15px;
+      display: none;
+    }
+  </style>
 </head>
-<body style="background:black;color:white;text-align:center;font-family:Arial">
 
-  <h2>Search with intention</h2>
+<body>
 
-  <input id="search" placeholder="Type or speak..." />
-  <button onclick="search()">Search</button>
-  <button id="mic">🎤</button>
+  <h2>YouTube Monk - Saves time by showing top 10 targetted results. Minimal, distraction-free YouTube player</h2>
+
+  <div id="searchBox">
+    <input id="search" placeholder="Type or speak..." />
+    <button onclick="search()">Search</button>
+    <button id="mic">🎤</button>
+  </div>
 
   <ul id="results"></ul>
+
   <div id="player"></div>
 
-<script src="https://www.youtube.com/iframe_api"></script>
+  <button id="backBtn" onclick="goBack()">⬅ Back to Search</button>
 
-<script>
-const API_KEY = "AIzaSyCMCmlnc2rjiAZmH6E1DFhflMan5ufwm_U";
-let player;
+  <script src="https://www.youtube.com/iframe_api"></script>
 
-function search() {
-  const q = document.getElementById("search").value;
-  fetch(`https://www.googleapis.com/youtube/v3/search?part=snippet&type=video&maxResults=10&q=${q}&key=${API_KEY}`)
-    .then(res => res.json())
-    .then(data => {
-      results.innerHTML = "";
-      data.items.forEach(v => {
-        const li = document.createElement("li");
-        li.innerText = v.snippet.title;
-        li.onclick = () => play(v.id.videoId);
-        results.appendChild(li);
-      });
+  <script>
+    const API_KEY = "AIzaSyCMCmlnc2rjiAZmH6E1DFhflMan5ufwm_U";
+    let player;
+
+    // ENTER KEY SEARCH
+    document.getElementById("search").addEventListener("keydown", e => {
+      if (e.key === "Enter") search();
     });
-}
 
-function play(id) {
-  results.innerHTML = "";
-  player = new YT.Player("player", {
-    videoId: id,
-    events: {
-      onStateChange: e => {
-        if (e.data === YT.PlayerState.ENDED) {
-          document.body.innerHTML = "<h2>Done. Search again.</h2>";
-        }
-      }
+    function search() {
+      const q = document.getElementById("search").value.trim();
+      if (!q) return;
+
+      fetch(`https://www.googleapis.com/youtube/v3/search?part=snippet&type=video&maxResults=10&q=${encodeURIComponent(q)}&key=${API_KEY}`)
+        .then(res => res.json())
+        .then(data => {
+          results.innerHTML = "";
+          player && (player = null);
+          document.getElementById("player").innerHTML = "";
+          document.getElementById("backBtn").style.display = "none";
+
+          data.items.forEach(v => {
+            const li = document.createElement("li");
+            li.className = "video-card";
+            li.innerHTML = `
+              <img src="${v.snippet.thumbnails.medium.url}" />
+              <p>${v.snippet.title}</p>
+            `;
+            li.onclick = () => play(v.id.videoId);
+            results.appendChild(li);
+          });
+        });
     }
-  });
-}
 
-// Voice search
-const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
-if (SR) {
-  const r = new SR();
-  r.onresult = e => {
-    search.value = e.results[0][0].transcript;
-    search();
-  };
-  mic.onclick = () => r.start();
-}
-</script>
+    function play(videoId) {
+      document.getElementById("results").innerHTML = "";
+      document.getElementById("searchBox").style.display = "none";
+      document.getElementById("backBtn").style.display = "inline-block";
+
+      player = new YT.Player("player", {
+        videoId: videoId,
+        playerVars: {
+          autoplay: 1,
+          rel: 0,
+          modestbranding: 1
+        },
+        events: {
+          onStateChange: e => {
+            if (e.data === YT.PlayerState.ENDED) {
+              goBack(); // AUTO BACK AFTER VIDEO
+            }
+          }
+        }
+      });
+    }
+
+    function goBack() {
+      document.getElementById("player").innerHTML = "";
+      document.getElementById("results").innerHTML = "";
+      document.getElementById("searchBox").style.display = "block";
+      document.getElementById("backBtn").style.display = "none";
+      document.getElementById("search").value = "";
+    }
+
+    // VOICE SEARCH (CHROME)
+    const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
+    if (SR) {
+      const r = new SR();
+      r.lang = "en-US";
+      r.onresult = e => {
+        document.getElementById("search").value = e.results[0][0].transcript;
+        search();
+      };
+      document.getElementById("mic").onclick = () => r.start();
+    }
+  </script>
 
 </body>
 </html>
