@@ -95,9 +95,23 @@ const API_KEY = "AIzaSyCMCmlnc2rjiAZmH6E1DFhflMan5ufwm_U";
 const searchInput = document.getElementById("searchInput");
 const results = document.getElementById("results");
 const closeBtn = document.getElementById("closeBtn");
+const playerContainer = document.getElementById("player");
 
 let player = null;
 let lastResults = [];
+
+/* ------------------ UTILITIES ------------------ */
+
+function destroyPlayer() {
+  if (player) {
+    player.destroy();
+    player = null;
+  }
+  playerContainer.innerHTML = "";
+  closeBtn.style.display = "none";
+}
+
+/* ------------------ EVENTS ------------------ */
 
 // ENTER KEY SEARCH
 searchInput.addEventListener("keydown", e => {
@@ -107,27 +121,37 @@ searchInput.addEventListener("keydown", e => {
 // BACKSPACE → RETURN TO RESULTS
 document.addEventListener("keydown", e => {
   if (e.key === "Backspace" && player) {
+    e.preventDefault();
     closePlayer();
   }
 });
+
+/* ------------------ SEARCH ------------------ */
 
 function searchVideos() {
   const q = searchInput.value.trim();
   if (!q) return;
 
-  fetch(`https://www.googleapis.com/youtube/v3/search?part=snippet&type=video&maxResults=10&q=${encodeURIComponent(q)}&key=${API_KEY}`)
+  destroyPlayer(); // 🔑 FIX: stop any running video
+
+  fetch(
+    `https://www.googleapis.com/youtube/v3/search?part=snippet&type=video&maxResults=10&q=${encodeURIComponent(
+      q
+    )}&key=${API_KEY}`
+  )
     .then(res => res.json())
     .then(data => {
       if (!data.items) return;
       lastResults = data.items;
       renderResults(data.items);
     })
-    .catch(err => console.error("API error:", err));
+    .catch(err => console.error("Search error:", err));
 }
+
+/* ------------------ RESULTS ------------------ */
 
 function renderResults(items) {
   results.innerHTML = "";
-  closeBtn.style.display = "none";
 
   items.forEach(v => {
     const li = document.createElement("li");
@@ -145,7 +169,10 @@ function renderResults(items) {
   });
 }
 
+/* ------------------ PLAYER ------------------ */
+
 function playVideo(videoId) {
+  destroyPlayer(); // 🔑 FIX: kill previous player first
   results.innerHTML = "";
   closeBtn.style.display = "block";
 
@@ -159,7 +186,7 @@ function playVideo(videoId) {
     events: {
       onStateChange: e => {
         if (e.data === YT.PlayerState.ENDED) {
-          closePlayer();
+          closePlayer(); // auto return
         }
       }
     }
@@ -167,14 +194,12 @@ function playVideo(videoId) {
 }
 
 function closePlayer() {
-  if (player) {
-    player.destroy();
-    player = null;
-  }
+  destroyPlayer();
   renderResults(lastResults);
 }
 
-// VOICE SEARCH
+/* ------------------ VOICE SEARCH ------------------ */
+
 const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
 if (SR) {
   const r = new SR();
@@ -186,6 +211,5 @@ if (SR) {
   document.getElementById("mic").onclick = () => r.start();
 }
 </script>
-
 </body>
 </html>
